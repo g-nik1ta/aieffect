@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>AIEffect – оцінювання ефективності застосування ШІ</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1f2933; }
+  header { background: #1f4e79; color: #fff; padding: 14px 28px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: 14px; }
+  main { display: flex; gap: 24px; padding: 20px 28px; align-items: flex-start; }
+  section { background: #fff; border-radius: 8px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .input { flex: 0 0 600px; }
+  .output { flex: 1; min-width: 420px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #e4e7eb; text-align: left; }
+  th { background: #f0f3f6; font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  input[type=text] { width: 70px; padding: 4px 6px; font-size: 14px; text-align: right;
+                     border: 1px solid #c3cad3; border-radius: 4px; }
+  .grp td { background: #eef3f8; font-weight: 600; color: #1f4e79; }
+  .kind { color: #7b8794; font-size: 12px; }
+  .buttons { margin-top: 14px; display: flex; gap: 10px; }
+  button { background: #1f4e79; color: #fff; border: 0; border-radius: 6px;
+           padding: 10px 22px; font-size: 15px; cursor: pointer; }
+  a.reset { padding: 10px 16px; color: #1f4e79; text-decoration: none; }
+  .cards { display: flex; gap: 12px; margin-bottom: 14px; }
+  .card { flex: 1; background: #f0f3f6; border-radius: 6px; padding: 10px; text-align: center; }
+  .card b { display: block; font-size: 24px; margin-top: 4px; }
+  .verdict { padding: 12px 14px; border-radius: 6px; font-weight: 600; margin-bottom: 14px; }
+  .ok { background: #e3f4e8; color: #1e6b34; }
+  .bad { background: #fde8e8; color: #9b1c1c; }
+  .error { background: #fde8e8; color: #9b1c1c; padding: 10px; border-radius: 6px; white-space: pre-line; }
+  .bar { height: 16px; background: #2f6fb0; border-radius: 3px; }
+  .bar.s0 { background: #9aa5b1; }
+  .hint { color: #7b8794; font-size: 14px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AIEffect</h1>
+  <p>Комплексне оцінювання ефективності застосування технологій ШІ у розробці програмного забезпечення</p>
+</header>
+<main>
+  <section class="input">
+    <h2>1. Вихідні показники сценаріїв</h2>
+    <form method="post">
+      <table>
+        <tr><th>Показник</th><th class="num">Без ШІ</th><th class="num">Із ШІ</th></tr>
+        {% set ns = namespace(group='') %}
+        {% for ind in model.indicators %}
+          {% if ind.group != ns.group %}
+            {% set ns.group = ind.group %}
+            <tr class="grp"><td colspan="3">{{ ind.group }} (вага {{ model.group_weights[ind.group]|f(2) }})</td></tr>
+          {% endif %}
+          <tr>
+            <td>{{ ind.name }}<br><span class="kind">{{ kinds[ind.kind] }}, вага в групі {{ ind.weight|f(2) }}</span></td>
+            <td class="num"><input type="text" name="x0_{{ loop.index0 }}" value="{{ ind.values[0]|num }}"></td>
+            <td class="num"><input type="text" name="x1_{{ loop.index0 }}" value="{{ ind.values[1]|num }}"></td>
+          </tr>
+        {% endfor %}
+      </table>
+      <div class="buttons">
+        <button type="submit">Розрахувати</button>
+        <a class="reset" href="/">Скинути до прикладу</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="output">
+    <h2>2. Результат оцінювання</h2>
+    {% if error %}
+      <div class="error">{{ error }}</div>
+    {% elif not r %}
+      <p class="hint">Введіть або змініть показники та натисніть «Розрахувати».</p>
+    {% else %}
+      <div class="verdict {{ 'ok' if r.acceptability[1].G == 1 and r.dS > 0 else 'bad' }}">{{ r.verdict }}</div>
+      <div class="cards">
+        <div class="card">S<sub>0</sub> (без ШІ)<b>{{ r.S0|f }}</b></div>
+        <div class="card">S<sub>1</sub> (із ШІ)<b>{{ r.S1|f }}</b></div>
+        <div class="card">ΔS<b>{{ '%+.3f'|format(r.dS)|replace('.', ',') }}</b></div>
+        <div class="card">Ефект E<sub>S</sub><b>{{ r.E|f(2) }} %</b></div>
+      </div>
+
+      <table>
+        <tr><th>Інтегральна оцінка</th><th style="width:60%"></th><th class="num"></th></tr>
+        <tr><td>Без ШІ</td><td><div class="bar s0" style="width: {{ r.S0 * 100 }}%"></div></td><td class="num">{{ r.S0|f }}</td></tr>
+        <tr><td>Із ШІ</td><td><div class="bar" style="width: {{ r.S1 * 100 }}%"></div></td><td class="num">{{ r.S1|f }}</td></tr>
+      </table>
+
+      <h3>Часткові оцінки за групами та внесок у зміну оцінки</h3>
+      <table>
+        <tr><th>Група</th><th class="num">Q<sub>0</sub></th><th class="num">Q<sub>1</sub></th><th class="num">D<sub>k</sub></th><th class="num">Частка</th></tr>
+        {% for g, q in r.Q.items() %}
+        <tr><td>{{ g }}</td><td class="num">{{ q[0]|f }}</td><td class="num">{{ q[1]|f }}</td>
+            <td class="num">{{ r.contributions[g]|f }}</td>
+            <td class="num">{% if r.dS != 0 %}{{ (r.contributions[g] / r.dS * 100)|f(1) }} %{% else %}–{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+
+      <h3>Критичні вимоги (індикатор G)</h3>
+      <table>
+        {% for a in [0, 1] %}
+        <tr><td>{{ 'Без ШІ' if a == 0 else 'Із ШІ' }}</td>
+            <td>G<sub>{{ a }}</sub> = {{ r.acceptability[a].G }}
+            {% if r.acceptability[a].failed %} – порушено: {{ r.acceptability[a].failed|join('; ') }}{% else %} – усі вимоги виконано{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+
+      <h3>Чутливість до вагових коефіцієнтів</h3>
+      <table>
+        <tr><th>Набір ваг</th><th class="num">S<sub>0</sub></th><th class="num">S<sub>1</sub></th><th class="num">ΔS</th></tr>
+        <tr><td>Основний (рівні ваги)</td><td class="num">{{ r.S0|f }}</td><td class="num">{{ r.S1|f }}</td><td class="num">{{ r.dS|f }}</td></tr>
+        {% for n, v in r.sensitivity.items() %}
+        <tr><td>{{ n }}</td><td class="num">{{ v.S0|f }}</td><td class="num">{{ v.S1|f }}</td><td class="num">{{ v.dS|f }}</td></tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>
