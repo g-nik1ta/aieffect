@@ -36,6 +36,10 @@
   .bar.s0 { background: #9aa5b1; }
   .hint { color: #7b8794; font-size: 14px; }
   h3 { font-size: 15px; margin: 18px 0 8px; }
+  td.yes { color: #1e6b34; font-weight: 600; }
+  td.no { color: #9b1c1c; font-weight: 600; }
+  tr.gate td { background: #f0f3f6; font-weight: 600; }
+  label { white-space: nowrap; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -60,6 +64,18 @@
             <td class="num"><input type="text" name="x0_{{ loop.index0 }}" value="{{ ind.values[0]|num }}"></td>
             <td class="num"><input type="text" name="x1_{{ loop.index0 }}" value="{{ ind.values[1]|num }}"></td>
           </tr>
+        {% endfor %}
+      </table>
+      <h3>Критичні вимоги, що перевіряє людина</h3>
+      <table>
+        <tr><th>Вимога</th><th class="num">Без ШІ</th><th class="num">Із ШІ</th></tr>
+        {% for req in model.requirements if not req.indicator %}
+        {% set j = model.requirements.index(req) %}
+        <tr><td>{{ req.name }}</td>
+          {% for a in [0, 1] %}
+          <td class="num"><label><input type="checkbox" name="req{{ j }}_{{ a }}" {{ 'checked' if req_ok(req, model, a) }}> виконано</label></td>
+          {% endfor %}
+        </tr>
         {% endfor %}
       </table>
       <div class="buttons">
@@ -102,11 +118,18 @@
 
       <h3>Критичні вимоги (індикатор G)</h3>
       <table>
-        {% for a in [0, 1] %}
-        <tr><td>{{ 'Без ШІ' if a == 0 else 'Із ШІ' }}</td>
-            <td>G<sub>{{ a }}</sub> = {{ r.acceptability[a].G }}
-            {% if r.acceptability[a].failed %} – порушено: {{ r.acceptability[a].failed|join('; ') }}{% else %} – усі вимоги виконано{% endif %}</td></tr>
+        <tr><th>Вимога</th><th class="num">Без ШІ</th><th class="num">Із ШІ</th></tr>
+        {% for req in model.requirements %}
+        <tr><td>{{ req.name }}</td>
+          {% for a in [0, 1] %}
+          {% set ok = req.name not in r.acceptability[a].failed %}
+          <td class="num {{ 'yes' if ok else 'no' }}">{{ '✓ виконано' if ok else '✗ порушено' }}</td>
+          {% endfor %}
+        </tr>
         {% endfor %}
+        <tr class="gate"><td>Індикатор допустимості G</td>
+          {% for a in [0, 1] %}<td class="num {{ 'yes' if r.acceptability[a].G == 1 else 'no' }}">G<sub>{{ a }}</sub> = {{ r.acceptability[a].G }}</td>{% endfor %}
+        </tr>
       </table>
 
       <h3>Чутливість до вагових коефіцієнтів</h3>
